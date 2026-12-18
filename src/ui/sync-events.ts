@@ -14,7 +14,7 @@ export function isForegroundSync(reason: string | undefined): boolean {
 }
 
 export function showsSync(reason: string | undefined, archiveSynced: boolean): boolean {
-  return !archiveSynced || isForegroundSync(reason);
+  return !archiveSynced || reason === "manual";
 }
 
 export interface ArchiveUpdatePlan {
@@ -331,16 +331,15 @@ export function reduceSync(state: SyncState, event: SyncEvent): SyncStep {
       finishSync();
       break;
     }
-    case "sync_failed":
+    case "sync_failed": {
       s.syncEnded += 1;
-      if (
-        showsSync(event.reason, s.archiveSynced) &&
-        (isForegroundSync(event.reason) || !s.manualPending)
-      ) {
+      const foreground = isForegroundSync(event.reason);
+      if ((foreground || !s.archiveSynced) && (foreground || !s.manualPending)) {
         stopSyncing();
         s.error = new ApiError(500, "internal_error", event.error);
       }
       break;
+    }
     case "archive_updated": {
       const plan = planArchiveUpdate(event.reason, s.caughtUp, s.syncing);
       s.caughtUp = plan.caughtUp;

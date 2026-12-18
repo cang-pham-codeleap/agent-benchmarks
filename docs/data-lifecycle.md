@@ -655,15 +655,16 @@ so a mistyped path is not answered with an empty result. `sync`, `serve`,
 `watch`, and `db migrate` create the archive they are pointed at. See
 [CLI output, errors, and exit codes](cli.md#the-archive-path).
 
-The web UI shows the startup sync's progress and loads its results as soon as
-it finishes, so a first launch fills the dashboard without a manual sync. A
-line along the top bar fills as the sync reads its files, and a notice at the
-top of the page gives the count, for example "Syncing 312 of 1,254 files". The
-notice appears at once for a manual sync and for the first sync of a new
-archive. For a later startup sync it appears only if the sync runs longer than
-about a second. The page reads `GET /api/sync-status` when it loads and when
-its event stream reconnects, so a reload during a sync shows the sync right
-away.
+The web UI loads the startup sync's results as soon as it finishes, so a first
+launch fills the dashboard without a manual sync. A line along the top bar
+fills as the sync reads its files, and a notice at the top of the page gives
+the count, for example "Syncing 312 of 1,254 files". Both appear for a manual
+sync and for the first sync of a new archive. Once an archive has completed a
+sync, a later startup sync runs in the background like a watcher sync: the
+page shows the archive's existing data at once, without the progress line or
+notice, and reloads when the sync finishes. A startup sync failure is still
+shown. The page reads `GET /api/sync-status` when it loads and when its event
+stream reconnects, so a reload during a shown sync shows it right away.
 
 While the first sync of a new archive is running, the pages do not present
 partial data as final. The sidebar holds its session and cost totals back,

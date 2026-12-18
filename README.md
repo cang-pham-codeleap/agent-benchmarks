@@ -99,6 +99,16 @@ This fork is not published to npm, Homebrew, GitHub Releases, or a container reg
 bun run src/cli.ts
 ```
 
+To run `agent-benchmarks` from any directory, link the checkout once:
+
+```sh
+bun link            # adds agent-benchmarks to ~/.bun/bin, which the Bun installer puts on PATH
+agent-benchmarks    # sync, serve the UI, and open the browser
+bun unlink          # removes the command
+```
+
+The command runs the checkout's source, so a `git pull` and `bun install --frozen-lockfile` update it.
+
 To build a local standalone binary:
 
 ```sh

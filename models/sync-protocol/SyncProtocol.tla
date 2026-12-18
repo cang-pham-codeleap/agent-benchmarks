@@ -21,7 +21,7 @@ CONSTANTS Variant, MaxStimuli, ActivityWhileConnecting
 None == "none"
 Foreground == {"manual", "startup"}
 
-ShowsSync(reason, archiveSynced) == ~archiveSynced \/ reason \in Foreground
+ShowsSync(reason, archiveSynced) == ~archiveSynced \/ reason = "manual"
 
 PlanArchiveUpdate(reason, caughtUp, foregroundSyncRunning) ==
   IF Variant = "pre292" THEN
@@ -89,7 +89,7 @@ ClientSyncEnded(s, reason) ==
 
 ClientSyncFailed(s, reason) ==
   LET counted == [s EXCEPT !.syncEnded = @ + 1]
-  IN IF ShowsSync(reason, s.archiveSynced) /\ (reason \in Foreground \/ ~s.manualPending)
+  IN IF (reason \in Foreground \/ ~s.archiveSynced) /\ (reason \in Foreground \/ ~s.manualPending)
      THEN Same([counted EXCEPT !.syncing = FALSE, !.error = TRUE])
      ELSE Same(counted)
 
