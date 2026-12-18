@@ -172,7 +172,7 @@ describe("Update offers after background activity (ce8a8a3)", () => {
   });
 
   test("a foreground sync that ended while the stream was down loads its stats rebuild quietly", () => {
-    const down = run([shownSync("startup"), dropped, message()]);
+    const down = run([shownSync("manual"), dropped, message()]);
     expect(down.state).toMatchObject({ updateOffered: true, caughtUp: false });
     const { state, effects } = run(
       [answer(down.effects, syncStatus()), archive("stats")],
@@ -206,6 +206,17 @@ describe("Update offers after background activity (ce8a8a3)", () => {
 });
 
 describe("sync progress across reloads and reconnects (854ab2b, 920482f)", () => {
+  test("a startup sync of a synced archive runs unseen and loads its results when it ends", () => {
+    const { state, effects } = run([
+      shownSync("startup"),
+      { type: "sync_ended", reason: "startup" },
+      archive("startup"),
+    ]);
+    expect(state).toMatchObject({ syncing: false, complete: false, updateOffered: false });
+    expect(effects.some((effect) => effect.type === "show_progress")).toBe(false);
+    expect(refreshes(effects)).toBe(1);
+  });
+
   test("a server sync failure ends the foreground sync and shows the error", () => {
     const { state } = run([
       shownSync("startup"),
@@ -216,7 +227,7 @@ describe("sync progress across reloads and reconnects (854ab2b, 920482f)", () =>
   });
 
   test("a stream-only sync stops showing when the reconnect cannot read the status", () => {
-    const down = run([shownSync("startup"), dropped, message()]);
+    const down = run([shownSync("manual"), dropped, message()]);
     expect(down.state.syncing).toBe(true);
     const failed = run([{ type: "status_failed", error: "offline" }], down.state).state;
     expect(failed).toMatchObject({ syncing: false, error: "offline" });
@@ -227,9 +238,9 @@ describe("sync progress across reloads and reconnects (854ab2b, 920482f)", () =>
     });
   });
 
-  test("a startup sync that ends before the stream connects does not leave Sync spinning", () => {
+  test("a shown sync that ends before the stream connects does not leave Sync spinning", () => {
     const loaded = run([{ type: "page_loaded" }]);
-    const running = syncStatus({ in_progress: true, reason: "startup", progress });
+    const running = syncStatus({ in_progress: true, reason: "manual", progress });
     const shown = run([answer(loaded.effects, running)], loaded.state);
     expect(shown.state.syncing).toBe(true);
     const opened = run(
@@ -265,7 +276,7 @@ describe("sync progress across reloads and reconnects (854ab2b, 920482f)", () =>
   });
 
   test("a sync only an overtaken status answer saw running loads its results when it ends", () => {
-    const running = syncStatus({ in_progress: true, reason: "startup", progress });
+    const running = syncStatus({ in_progress: true, reason: "manual", progress });
     const sent = run([
       { type: "page_loaded" },
       { type: "stream_message", opened: true, failedSlices: false },
@@ -288,9 +299,9 @@ describe("sync progress across reloads and reconnects (854ab2b, 920482f)", () =>
   });
 
   test("a sync that starts inside the last one's completion window reads as running", () => {
-    const ended = run([shownSync("startup"), { type: "sync_ended", reason: "startup" }]);
+    const ended = run([shownSync("manual"), { type: "sync_ended", reason: "manual" }]);
     expect(ended.state.complete).toBe(true);
-    const next = run([shownSync("startup")], ended.state);
+    const next = run([shownSync("manual")], ended.state);
     expect(next.state).toMatchObject({ syncing: true, complete: false });
     const late = reduceSync(next.state, {
       type: "complete_elapsed",
@@ -392,20 +403,20 @@ describe("sync state restored from the status route", () => {
   const idleTab = { syncing: false, manualPending: false };
   const watchingTab = { syncing: true, manualPending: false };
 
-  test("a reload during a foreground sync shows it at once, with its progress", () => {
-    for (const reason of ["startup", "manual"]) {
-      expect(restoreSync(status({ in_progress: true, reason, progress }), idleTab)).toEqual({
+  test("a reload during a manual sync shows it at once, with its progress", () => {
+    expect(restoreSync(status({ in_progress: true, reason: "manual", progress }), idleTab)).toEqual(
+      {
         syncing: true,
         progress,
         archiveSynced: true,
         ended: false,
         failure: null,
-      });
-    }
+      },
+    );
   });
 
-  test("watcher and sweep syncs stay quiet after a reload too", () => {
-    for (const reason of ["watch", "sweep"]) {
+  test("startup, watcher and sweep syncs of a synced archive stay quiet after a reload too", () => {
+    for (const reason of ["startup", "watch", "sweep"]) {
       expect(restoreSync(status({ in_progress: true, reason, progress }), idleTab)).toMatchObject({
         syncing: false,
         progress: null,
@@ -425,7 +436,9 @@ describe("sync state restored from the status route", () => {
         ),
       ).toMatchObject({ syncing: true, progress, archiveSynced: false, ended: false });
     }
-    expect(showsSync("startup", true)).toBe(true);
+    expect(showsSync("startup", false)).toBe(true);
+    expect(showsSync("startup", true)).toBe(false);
+    expect(showsSync("manual", true)).toBe(true);
     expect(showsSync(undefined, true)).toBe(false);
   });
 
@@ -472,7 +485,7 @@ describe("sync state restored from the status route", () => {
 
   test("a sync still running after a reconnect keeps showing", () => {
     expect(
-      restoreSync(status({ in_progress: true, reason: "startup", progress }), watchingTab),
+      restoreSync(status({ in_progress: true, reason: "manual", progress }), watchingTab),
     ).toMatchObject({ syncing: true, progress, ended: false });
   });
 
@@ -487,7 +500,7 @@ describe("sync state restored from the status route", () => {
   });
 
   test("a sync only an overtaken status answer saw running loads its results when it ends", () => {
-    const running = status({ in_progress: true, reason: "startup", progress });
+    const running = status({ in_progress: true, reason: "manual", progress });
     const pendingNewer = { newerApplied: false, syncing: false };
     expect(supersededStatus(running, pendingNewer)).toEqual({ sawSync: true, readAgain: false });
     expect(restoreSync(status(), { ...idleTab, sawSync: true })).toMatchObject({
@@ -502,7 +515,7 @@ describe("sync state restored from the status route", () => {
   });
 
   test("an overtaken answer that arrives after the newer one reads the status again", () => {
-    const running = status({ in_progress: true, reason: "startup", progress });
+    const running = status({ in_progress: true, reason: "manual", progress });
     expect(supersededStatus(running, { newerApplied: true, syncing: false })).toEqual({
       sawSync: true,
       readAgain: true,

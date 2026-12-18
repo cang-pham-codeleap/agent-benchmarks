@@ -144,7 +144,8 @@ export function compactMessageStorage(
 }
 
 export function backfillCopilotCompactionMetadata(db: Database): number {
-  const ids = db.prepare(`SELECT m.id FROM message m JOIN session s ON s.id = m.session_id
+  // CROSS JOIN pins session as the outer loop; otherwise SQLite walks every message by rowid.
+  const ids = db.prepare(`SELECT m.id FROM session s CROSS JOIN message m ON m.session_id = s.id
     WHERE s.tool = 'copilot' AND m.id > ?1 AND m.role = 'system'
       AND json_extract(${MESSAGE_METADATA_SQL}, '$.type') = 'session.compaction_complete'
       AND json_type(m.raw_meta, '$.data.preCompactionTokens') IS NULL
